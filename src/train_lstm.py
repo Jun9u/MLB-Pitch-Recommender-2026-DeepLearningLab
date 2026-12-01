@@ -18,7 +18,7 @@ if __package__:
     from . import training_helpers as training
     from .run_paths import run_directory
     from .game_split import (
-        GAME_SPLIT_HASH_COL, read_split_manifest, split_indices, split_manifest_hash, split_metadata,
+        read_split_manifest, split_indices, split_metadata,
         validate_checkpoint_split,
     )
     from .make_sequence import FORCE_OTHER_PITCHES
@@ -27,7 +27,7 @@ else:
     import training_helpers as training
     from run_paths import run_directory
     from game_split import (
-        GAME_SPLIT_HASH_COL, read_split_manifest, split_indices, split_manifest_hash, split_metadata,
+        read_split_manifest, split_indices, split_metadata,
         validate_checkpoint_split,
     )
     from make_sequence import FORCE_OTHER_PITCHES
@@ -594,12 +594,10 @@ def main():
         pred_df["included_in_test_metrics"] = True
         unscored["included_in_test_metrics"] = False
         pred_df = pd.concat([pred_df, unscored]).sort_index()
-    if manifest is not None:
-        pred_df[GAME_SPLIT_HASH_COL] = split_manifest_hash(manifest)
 
     with TemporaryDirectory(prefix=".predictions-", dir=PRED_PATH.parent) as temporary:
         staged = Path(temporary) / PRED_PATH.name
-        pred_df.to_csv(staged, index=False, encoding="utf-8-sig")
+        training.save_predictions(pred_df, staged)
         staged.replace(PRED_PATH)
 
     report_dict = classification_report(

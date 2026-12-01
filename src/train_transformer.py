@@ -575,7 +575,7 @@ def main():
     pred_df["pred_pitch_type"] = pred_names
     pred_df["top3_pitch_type"] = ["|".join(x) for x in top3_names]
 
-    pred_df.to_csv(PRED_PATH, index=False, encoding="utf-8-sig")
+    training.save_predictions(pred_df, PRED_PATH)
 
     report_dict = classification_report(
         true_names,
