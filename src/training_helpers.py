@@ -119,11 +119,18 @@ class PitchSequenceDataset(Dataset):
         return batch
 
 
+def batch_loss_weight(criterion, labels):
+    """Denominator of the mean cross-entropy for this batch of class labels."""
+    if criterion.weight is None:
+        return labels.numel()
+    return criterion.weight[labels].sum().item()
+
+
 def train_one_epoch(model, loader, criterion, optimizer, device):
     model.train()
 
     total_loss = 0.0
-    total_count = 0
+    total_weight = 0.0
 
     for batch in loader:
         seq_pitch = batch["seq_pitch"].to(device)
@@ -152,11 +159,11 @@ def train_one_epoch(model, loader, criterion, optimizer, device):
 
         optimizer.step()
 
-        batch_size = labels.size(0)
-        total_loss += loss.item() * batch_size
-        total_count += batch_size
+        weight = batch_loss_weight(criterion, labels)
+        total_loss += loss.item() * weight
+        total_weight += weight
 
-    return total_loss / total_count
+    return total_loss / total_weight
 
 
 def inference_logits(model, batch, device):
@@ -181,7 +188,7 @@ def evaluate(model, loader, criterion, device, idx_to_target, return_predictions
     model.eval()
 
     total_loss = 0.0
-    total_count = 0
+    total_weight = 0.0
 
     y_true = []
     y_pred = []
@@ -194,9 +201,9 @@ def evaluate(model, loader, criterion, device, idx_to_target, return_predictions
 
             loss = criterion(logits, labels)
 
-            batch_size = labels.size(0)
-            total_loss += loss.item() * batch_size
-            total_count += batch_size
+            weight = batch_loss_weight(criterion, labels)
+            total_loss += loss.item() * weight
+            total_weight += weight
 
             pred = torch.argmax(logits, dim=1)
 
@@ -207,7 +214,7 @@ def evaluate(model, loader, criterion, device, idx_to_target, return_predictions
             y_pred.extend(pred.cpu().numpy().tolist())
             y_top3.extend(top3.cpu().numpy().tolist())
 
-    avg_loss = total_loss / total_count
+    avg_loss = total_loss / total_weight
     acc = accuracy_score(y_true, y_pred)
     top3_acc = topk_accuracy_score(y_true, y_top3)
     macro_f1 = f1_score(y_true, y_pred, average="macro", zero_division=0)
