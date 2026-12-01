@@ -35,6 +35,9 @@ def evaluate_release(sequence_csv: Path, release_dir: Path):
     frame[TARGET_COL] = pd.to_numeric(frame[TARGET_COL], errors="raise")
     if frame.empty or frame.isna().any().any() or not np.isfinite(frame[TARGET_COL]).all():
         raise ValueError("평가 CSV에는 관측값과 입력이 모두 유효한 투구가 있어야 합니다.")
+    for column, maximum in (("balls", 3), ("strikes", 2)):
+        if not frame[column].isin(range(maximum + 1)).all():
+            raise ValueError(f"평가 CSV의 {column} 값은 0부터 {maximum}까지의 정수여야 합니다.")
     if frame.duplicated(PITCH_KEY).any():
         raise ValueError("평가 CSV에 중복 투구 키가 있습니다.")
     dates = pd.to_datetime(frame["game_date"], format="%Y-%m-%d").dt.date

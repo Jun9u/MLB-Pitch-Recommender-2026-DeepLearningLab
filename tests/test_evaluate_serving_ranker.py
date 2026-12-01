@@ -63,6 +63,29 @@ def test_serving_ranker_command_scores_fixed_artifact(evaluation_inputs, capsys)
     })
 
 
+@pytest.mark.parametrize(("field", "value"), [
+    ("balls", 4), ("balls", -1), ("balls", 1.5),
+    ("strikes", 3), ("strikes", -1), ("strikes", 1.5),
+])
+def test_serving_ranker_rejects_invalid_counts(evaluation_inputs, field, value):
+    sequence, release, _ = evaluation_inputs
+    rows = pd.read_csv(sequence)
+    rows[field] = [value, 1]
+    rows.to_csv(sequence, index=False)
+    with pytest.raises(ValueError, match=field):
+        evaluate_release(sequence, release)
+
+
+def test_valid_unseen_count_uses_pitch_zone_prior(evaluation_inputs):
+    sequence, release, _ = evaluation_inputs
+    rows = pd.read_csv(sequence)
+    rows["balls"] = [3, 0]
+    rows["strikes"] = [2, 0]
+    rows.to_csv(sequence, index=False)
+    metrics = evaluate_release(sequence, release)["metrics"]
+    assert metrics["count_zone"]["mae"] == pytest.approx(0.1)
+
+
 def test_serving_ranker_rejects_pitches_in_fitting_period(evaluation_inputs):
     sequence, release, _ = evaluation_inputs
     rows = pd.read_csv(sequence)
