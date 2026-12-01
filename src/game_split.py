@@ -62,10 +62,30 @@ def split_manifest_hash(manifest):
     return sha256(manifest).hexdigest() if manifest is not None else None
 
 
-def split_indices(frame, *, with_validation=True, manifest_bytes=None):
+def split_metadata(manifest):
+    return {} if manifest is None else {GAME_SPLIT_HASH_COL: split_manifest_hash(manifest)}
+
+
+def validate_split_column(frame, expected_hash, path):
+    if (GAME_SPLIT_HASH_COL in frame) != (expected_hash is not None):
+        raise ValueError(f"경기 분할 정보가 현재 설정과 다릅니다. 같은 분할로 다시 생성하세요: {path}")
+    if expected_hash is not None:
+        hashes = frame[GAME_SPLIT_HASH_COL]
+        if hashes.empty or not hashes.eq(expected_hash).fillna(False).all():
+            raise ValueError(f"경기 분할 SHA-256이 일치하지 않습니다: {path}")
+
+
+def validate_checkpoint_split(checkpoint, manifest, path):
+    if checkpoint.get(GAME_SPLIT_HASH_COL) != split_manifest_hash(manifest):
+        raise ValueError(f"체크포인트의 경기 분할 SHA-256이 다릅니다. 같은 분할로 다시 학습하세요: {path}")
+
+
+def split_indices(frame, *, with_validation=True, manifest_bytes=None, sequence_path=None):
     """Return positional train, validation and test selectors for a sorted frame."""
     if manifest_bytes is None:
         manifest_bytes = read_split_manifest()
+    if sequence_path is not None:
+        validate_split_column(frame, split_manifest_hash(manifest_bytes), sequence_path)
     if manifest_bytes is None:
         test_start = int(len(frame) * 0.8)
         train_end = int(len(frame) * 0.7) if with_validation else test_start

@@ -12,11 +12,17 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 if __package__:
     from . import empirical_ranker as ranker
-    from .game_split import GAME_SPLIT_HASH_COL, read_split_manifest, split_indices, split_manifest_hash
+    from .game_split import (
+        GAME_SPLIT_HASH_COL, read_split_manifest, split_indices,
+        split_manifest_hash, validate_split_column,
+    )
     from .run_paths import run_directory
 else:
     import empirical_ranker as ranker
-    from game_split import GAME_SPLIT_HASH_COL, read_split_manifest, split_indices, split_manifest_hash
+    from game_split import (
+        GAME_SPLIT_HASH_COL, read_split_manifest, split_indices,
+        split_manifest_hash, validate_split_column,
+    )
     from run_paths import run_directory
 
 
@@ -58,9 +64,7 @@ def load_lstm_predictions(test_df, expected_split_hash):
     needed = KEY_COLS + ["top3_pitch_type"]
     columns = {*needed, GAME_SPLIT_HASH_COL}
     pred_df = pd.read_csv(prediction_path, usecols=columns.__contains__)
-    has_split_hash = GAME_SPLIT_HASH_COL in pred_df.columns
-    if has_split_hash != (expected_split_hash is not None):
-        raise ValueError(f"LSTM 예측의 경기 분할 정보가 현재 평가와 일치하지 않습니다: {prediction_path}")
+    validate_split_column(pred_df, expected_split_hash, prediction_path)
     missing = [c for c in needed if c not in pred_df.columns]
 
     if missing:
@@ -68,10 +72,7 @@ def load_lstm_predictions(test_df, expected_split_hash):
         test_df["top3_pitch_type"] = np.nan
         return test_df
 
-    if has_split_hash:
-        split_hashes = pred_df.pop(GAME_SPLIT_HASH_COL)
-        if split_hashes.empty or not split_hashes.eq(expected_split_hash).fillna(False).all():
-            raise ValueError(f"LSTM 예측의 경기 분할 SHA-256이 현재 평가와 일치하지 않습니다: {prediction_path}")
+    pred_df = pred_df[needed]
     pred_df = pred_df.drop_duplicates(KEY_COLS)
 
     merged = test_df.merge(pred_df, on=KEY_COLS, how="left")
@@ -184,7 +185,7 @@ def main(*, diagnostics=False):
         df = df.sort_values(sort_cols).reset_index(drop=True)
 
     manifest = read_split_manifest()
-    train, _, test = split_indices(df, with_validation=False, manifest_bytes=manifest)
+    train, _, test = split_indices(df, with_validation=False, manifest_bytes=manifest, sequence_path=DATA_PATH)
     train_df = df.iloc[train].copy()
     test_df = df.iloc[test].copy()
 
