@@ -15,12 +15,18 @@ if __package__:
     from . import training_features as features
     from . import training_helpers as training
     from .run_paths import run_directory
-    from .game_split import split_indices
+    from .game_split import (
+        read_split_manifest, split_indices, split_metadata,
+        validate_checkpoint_split,
+    )
 else:
     import training_features as features
     import training_helpers as training
     from run_paths import run_directory
-    from game_split import split_indices
+    from game_split import (
+        read_split_manifest, split_indices, split_metadata,
+        validate_checkpoint_split,
+    )
 
 
 # =========================
@@ -230,7 +236,8 @@ def main():
     if sort_cols:
         df = df.sort_values(sort_cols).reset_index(drop=True)
 
-    train, valid, test = split_indices(df)
+    manifest = read_split_manifest()
+    train, valid, test = split_indices(df, manifest_bytes=manifest, sequence_path=DATA_PATH)
     train_df = df.iloc[train].copy()
     valid_df = df.iloc[valid].copy()
     test_df = df.iloc[test].copy()
@@ -479,6 +486,7 @@ def main():
             torch.save(
                 {
                     "model_state_dict": model.state_dict(),
+                    **split_metadata(manifest),
                     "target_to_idx": target_to_idx,
                     "idx_to_target": idx_to_target,
                     "pitch_vocab": pitch_vocab,
@@ -516,6 +524,7 @@ def main():
     print("학습 로그 저장:", HISTORY_PATH)
 
     checkpoint = torch.load(MODEL_PATH, map_location=device, weights_only=False)
+    validate_checkpoint_split(checkpoint, manifest, MODEL_PATH)
     model.load_state_dict(checkpoint["model_state_dict"])
 
     test_metrics, true_names, pred_names, top3_names = training.evaluate(

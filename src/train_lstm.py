@@ -17,13 +17,19 @@ if __package__:
     from . import training_features as features
     from . import training_helpers as training
     from .run_paths import run_directory
-    from .game_split import GAME_SPLIT_HASH_COL, read_split_manifest, split_indices, split_manifest_hash
+    from .game_split import (
+        GAME_SPLIT_HASH_COL, read_split_manifest, split_indices, split_manifest_hash, split_metadata,
+        validate_checkpoint_split,
+    )
     from .make_sequence import FORCE_OTHER_PITCHES
 else:
     import training_features as features
     import training_helpers as training
     from run_paths import run_directory
-    from game_split import GAME_SPLIT_HASH_COL, read_split_manifest, split_indices, split_manifest_hash
+    from game_split import (
+        GAME_SPLIT_HASH_COL, read_split_manifest, split_indices, split_manifest_hash, split_metadata,
+        validate_checkpoint_split,
+    )
     from make_sequence import FORCE_OTHER_PITCHES
 
 
@@ -221,7 +227,7 @@ def main():
         df = df.sort_values(sort_cols).reset_index(drop=True)
 
     manifest = read_split_manifest()
-    train, valid, test = split_indices(df, manifest_bytes=manifest)
+    train, valid, test = split_indices(df, manifest_bytes=manifest, sequence_path=DATA_PATH)
     train_df = df.iloc[train].copy()
     valid_df = df.iloc[valid].copy()
     test_df = df.iloc[test].copy()
@@ -476,6 +482,7 @@ def main():
             torch.save(
                 {
                     "model_state_dict": model.state_dict(),
+                    **split_metadata(manifest),
                     "target_to_idx": target_to_idx,
                     "idx_to_target": idx_to_target,
                     "pitch_vocab": pitch_vocab,
@@ -518,6 +525,7 @@ def main():
 
     # best model 로드 후 test 평가
     checkpoint = safe_torch_load(MODEL_PATH, device)
+    validate_checkpoint_split(checkpoint, manifest, MODEL_PATH)
     model.load_state_dict(checkpoint["model_state_dict"])
 
     if len(test_dataset):
