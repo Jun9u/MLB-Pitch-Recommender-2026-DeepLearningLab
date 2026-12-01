@@ -9,8 +9,18 @@ from torch.utils.data import Dataset
 
 if __package__:
     from . import training_features as features
+    from .game_split import GAME_SPLIT_HASH_COL
 else:
     import training_features as features
+    from game_split import GAME_SPLIT_HASH_COL
+
+
+def save_predictions(frame, path):
+    # Keep the prediction columns in their historical positions for CSV readers.
+    columns = [column for column in frame if column != GAME_SPLIT_HASH_COL]
+    if GAME_SPLIT_HASH_COL in frame:
+        columns.append(GAME_SPLIT_HASH_COL)
+    frame.to_csv(path, columns=columns, index=False, encoding="utf-8-sig")
 
 
 def set_seed(seed: int = 42):

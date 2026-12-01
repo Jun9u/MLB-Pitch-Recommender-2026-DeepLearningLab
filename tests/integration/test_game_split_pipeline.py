@@ -1,4 +1,5 @@
 from hashlib import sha256
+from io import StringIO
 from pathlib import Path
 import pickle
 from tempfile import TemporaryDirectory
@@ -7,10 +8,25 @@ import unittest
 import pandas as pd
 
 from src.serving_paths import serving_artifact_paths
+from src.training_helpers import save_predictions
 from tests.support import pipeline_pitches, run_step, write_csv
 
 
 class GameSplitPipelineTests(unittest.TestCase):
+    def test_prediction_csv_preserves_column_order(self):
+        frame = pd.DataFrame({"game_pk": [100], "top3_pitch_type": ["FF|SL|CH"]})
+        for with_manifest in (False, True):
+            with self.subTest(with_manifest=with_manifest):
+                source = frame.copy()
+                expected = frame.copy()
+                if with_manifest:
+                    source.insert(1, "game_split_sha256", "hash")
+                    expected["game_split_sha256"] = "hash"
+                stream = StringIO()
+                save_predictions(source, stream)
+                stream.seek(0)
+                pd.testing.assert_frame_equal(pd.read_csv(stream), expected)
+
     def test_training_evaluation_and_export_use_the_same_game_assignments(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
@@ -47,6 +63,7 @@ class GameSplitPipelineTests(unittest.TestCase):
             for model in ("lstm", "transformer"):
                 predictions = pd.read_csv(root / f"results/{model}_weighted_macro_predictions.csv")
                 self.assertEqual(set(predictions["game_pk"]), expected_test)
+                self.assertEqual(predictions.columns[-1], "game_split_sha256")
                 if model == "lstm":
                     self.assertEqual(len(predictions), 600)
                     self.assertEqual(set(predictions["game_split_sha256"]), {sha256(manifest.read_bytes()).hexdigest()})
