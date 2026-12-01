@@ -1,16 +1,15 @@
 import argparse
-import os
 
 import pandas as pd
 import numpy as np
 
 if __package__:
-    from .game_split import split_indices
+    from .game_split import GAME_SPLIT_HASH_COL, read_split_manifest, split_indices, split_manifest_hash
     from .raw_statcast import OUTCOME_CSV, raw_statcast_directory
     from .run_paths import run_directory
     from .sequence_helpers import add_runner_flags, iter_pitch_histories, left_pad as left_pad, unique_pitches
 else:
-    from game_split import split_indices
+    from game_split import GAME_SPLIT_HASH_COL, read_split_manifest, split_indices, split_manifest_hash
     from raw_statcast import OUTCOME_CSV, raw_statcast_directory
     from run_paths import run_directory
     from sequence_helpers import add_runner_flags, iter_pitch_histories, left_pad as left_pad, unique_pitches
@@ -67,8 +66,8 @@ def zone_to_token(x):
 
 
 def main(*, train_only_rare_pitches=False, keep_unlabeled_history=False):
-    game_split_enabled = bool(os.environ.get("PITCH_GAME_SPLIT"))
-    if train_only_rare_pitches and not game_split_enabled:
+    manifest = read_split_manifest()
+    if train_only_rare_pitches and manifest is None:
         raise ValueError("--train-only-rare-pitches requires PITCH_GAME_SPLIT")
 
     input_path = raw_statcast_directory(RUN_DIR / "data/raw") / OUTCOME_CSV
@@ -113,8 +112,8 @@ def main(*, train_only_rare_pitches=False, keep_unlabeled_history=False):
     counts = outcome_rows["pitch_type_original"].value_counts()
     fit_counts = counts
 
-    if GROUP_RARE_PITCHES and game_split_enabled:
-        train, _, _ = split_indices(outcome_rows, with_validation=False)
+    if GROUP_RARE_PITCHES and manifest is not None:
+        train, _, _ = split_indices(outcome_rows, with_validation=False, manifest_bytes=manifest)
         fit_counts = outcome_rows.iloc[train]["pitch_type_original"].value_counts()
         print("\n===== 랭커 적합 경기의 pitch_type 분포 =====")
         print(fit_counts.head(30))
@@ -201,6 +200,9 @@ def main(*, train_only_rare_pitches=False, keep_unlabeled_history=False):
     print(seq_df["delta_run_exp"].describe())
     print("\nquantile:")
     print(seq_df["delta_run_exp"].quantile([0.01, 0.05, 0.25, 0.5, 0.75, 0.95, 0.99]))
+
+    if manifest is not None:
+        seq_df[GAME_SPLIT_HASH_COL] = split_manifest_hash(manifest)
 
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     seq_df.to_csv(OUT_PATH, index=False, encoding="utf-8-sig")

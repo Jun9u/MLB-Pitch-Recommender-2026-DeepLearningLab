@@ -97,9 +97,9 @@ class RankerDiagnosticsTests(unittest.TestCase):
 
         with TemporaryDirectory() as directory:
             root = Path(directory)
-            write_csv(root, "outcomes.csv", rows)
             write_csv(root, "game_split.csv", games)
             split_hash = sha256((root / "game_split.csv").read_bytes()).hexdigest()
+            write_csv(root, "outcomes.csv", [{**row, "game_split_sha256": split_hash} for row in rows])
             write_csv(root, "predictions.csv", [{**row, "game_split_sha256": split_hash} for row in predictions])
             diagnostics = root / "diagnostics.json"
             with patch.dict(os.environ, {"PITCH_GAME_SPLIT": str(root / "game_split.csv")}), patch.multiple(

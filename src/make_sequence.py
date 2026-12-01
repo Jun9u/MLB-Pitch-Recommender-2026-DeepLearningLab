@@ -1,11 +1,11 @@
 import pandas as pd
 
 if __package__:
-    from .game_split import split_indices
+    from .game_split import GAME_SPLIT_HASH_COL, read_split_manifest, split_indices, split_manifest_hash
     from .run_paths import run_directory
     from .sequence_helpers import iter_pitch_histories, left_pad as left_pad, sort_pitches, unique_pitches
 else:
-    from game_split import split_indices
+    from game_split import GAME_SPLIT_HASH_COL, read_split_manifest, split_indices, split_manifest_hash
     from run_paths import run_directory
     from sequence_helpers import iter_pitch_histories, left_pad as left_pad, sort_pitches, unique_pitches
 
@@ -114,9 +114,10 @@ def main():
     print("===== 희귀 구종 처리 전 target 분포 =====")
     print(seq_df["target_pitch_type"].value_counts().head(30))
 
+    manifest = read_split_manifest()
     if GROUP_RARE_PITCHES:
         # train 기준으로 희귀 구종 결정
-        train, _, _ = split_indices(seq_df)
+        train, _, _ = split_indices(seq_df, manifest_bytes=manifest)
         train_counts = seq_df.iloc[train]["target_pitch_type"].value_counts()
 
         rare_set = set(train_counts[train_counts < MIN_TARGET_COUNT].index)
@@ -141,6 +142,9 @@ def main():
 
     print("\n===== 최종 target 분포 =====")
     print(seq_df["target_pitch_type"].value_counts().head(30))
+
+    if manifest is not None:
+        seq_df[GAME_SPLIT_HASH_COL] = split_manifest_hash(manifest)
 
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     seq_df.to_csv(OUT_PATH, index=False, encoding="utf-8-sig")

@@ -69,3 +69,21 @@ class GameSplitPipelineTests(unittest.TestCase):
                 artifact = pickle.load(stream)
             self.assertAlmostEqual(metrics["global_mean"], fit["delta_run_exp"].mean())
             self.assertAlmostEqual(artifact["global_mean"], metrics["global_mean"])
+            digest = sha256(manifest.read_bytes()).hexdigest()
+            self.assertEqual(artifact["game_split_sha256"], digest)
+            self.assertEqual(set(outcomes["game_split_sha256"]), {digest})
+            sequence = pd.read_csv(root / "data/processed/sequence_data.csv")
+            self.assertEqual(set(sequence["game_split_sha256"]), {digest})
+
+            # Move the start of the test period into the original training period.
+            manifest_frame.loc[manifest_frame["game_pk"] >= 105, "split"] = "test"
+            manifest_frame.loc[manifest_frame["game_pk"] == 104, "split"] = "validation"
+            manifest_frame.to_csv(manifest, index=False)
+            for step in ("baseline", "outcome_empirical_recommender"):
+                with self.subTest(step=step), self.assertRaisesRegex(AssertionError, "경기 분할 SHA-256"):
+                    run(step)
+            # Even a freshly prepared ranker sequence must not be exported with the old LSTM.
+            run("make_outcome_sequence")
+            with self.assertRaisesRegex(AssertionError, "체크포인트의 경기 분할 SHA-256"):
+                run("export_serving_artifacts")
+            self.assertEqual(serving_artifact_paths(root / "models")[1], ranker_path)

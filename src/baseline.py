@@ -121,7 +121,7 @@ def main():
     if sort_cols:
         df = df.sort_values(sort_cols).reset_index(drop=True)
 
-    train, _, test = split_indices(df, with_validation=False)
+    train, _, test = split_indices(df, with_validation=False, sequence_path=DATA_PATH)
     train_df = df.iloc[train].copy()
     test_df = df.iloc[test].copy()
 

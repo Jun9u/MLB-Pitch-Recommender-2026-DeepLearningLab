@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import pandas as pd
 
-from src.game_split import build_game_split, split_indices
+from src.game_split import GAME_SPLIT_HASH_COL, build_game_split, split_indices, validate_split_column
 
 
 class GameSplitTests(unittest.TestCase):
@@ -15,6 +15,13 @@ class GameSplitTests(unittest.TestCase):
             "game_date": [f"2025-06-{day:02d}" for day in range(1, 6) for _ in range(2)],
             "game_pk": list(range(101, 111)),
         })
+
+    def test_sequence_must_match_split_mode_on_every_row(self):
+        for hashes, expected in ((None, "a"), (["a"], None), (["a", "b"], "a"), (["a", None], "a")):
+            with self.subTest(hashes=hashes, expected=expected):
+                frame = self.games if hashes is None else pd.DataFrame({GAME_SPLIT_HASH_COL: hashes})
+                with self.assertRaisesRegex(ValueError, "경기 분할"):
+                    validate_split_column(frame, expected, "sequence.csv")
 
     def test_counts_games_once_and_keeps_each_date_together(self):
         repeated_games = pd.concat([self.games.iloc[[-1]]]*20 + [self.games.iloc[::-1]], ignore_index=True)

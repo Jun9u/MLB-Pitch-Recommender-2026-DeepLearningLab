@@ -53,12 +53,12 @@ def test_export_restores_legacy_scaler_in_feature_order(tmp_path, monkeypatch):
 def test_failed_export_keeps_the_previously_published_pair(monkeypatch, tmp_path):
     monkeypatch.setattr(exporter, "RUN_DIR", tmp_path)
 
-    def write_classifier(path):
+    def write_classifier(path, *, manifest):
         path.parent.mkdir()
         path.write_bytes(b"classifier")
 
     monkeypatch.setattr(exporter, "export_lstm_serving_artifact", write_classifier)
-    monkeypatch.setattr(exporter, "export_outcome_ranker_artifact", lambda path: path.write_bytes(b"new ranker"))
+    monkeypatch.setattr(exporter, "export_outcome_ranker_artifact", lambda path, manifest: path.write_bytes(b"new ranker"))
     monkeypatch.setattr(exporter, "safe_torch_load", Mock())
     monkeypatch.setitem(sys.modules, "src.train_lstm", SimpleNamespace(load_serving_model=Mock()))
     models = tmp_path / "models"
@@ -69,7 +69,7 @@ def test_failed_export_keeps_the_previously_published_pair(monkeypatch, tmp_path
     saved_bytes = tuple(path.read_bytes() for path in previous_pair)
     assert saved_bytes == (b"classifier", b"new ranker")
 
-    def fail(path):
+    def fail(path, *, manifest):
         path.write_bytes(b"incomplete ranker")
         raise OSError("ranker export failed")
 
