@@ -16,7 +16,7 @@
 | 서빙 모델 | 버전별 배포 | [GitHub 릴리스](https://github.com/Jun9u/2026-DeepLearningLab-Pitch-Recommender/releases/tag/statcast-serving-2023-2025-v1)에서 LSTM과 랭커 배포 |
 | 공개 실험 요약 결과 | 있음 | `outputs/` 내 5개 CSV |
 | 웹 프론트엔드·백엔드 | 로컬과 공개 데모 | [대표 Statcast 데모, 기존 방식과 합성 데모](../README.md#5-웹-데모) |
-| 테스트 및 CI | 적용 완료 | [GitHub Actions](../.github/workflows/ci.yml)에서 문법 검사, Ruff, 빠른 테스트와 CPU 통합 테스트 실행. 빠른 테스트의 커버리지는 Codecov에 전송 |
+| 테스트 및 CI | 적용 완료 | [GitHub Actions](../.github/workflows/ci.yml)에서 문법 검사, Ruff, 빠른 테스트와 CPU 통합 테스트 실행. 두 테스트의 커버리지를 합산해 Codecov에 전송 |
 | GitHub About 설명·토픽 | 설정 완료 | MLB Statcast 구종·위치 추천 프로젝트 소개와 토픽 6개 등록 |
 | 최종 보고서 | 공개 | [최종 보고서 PDF](final_report.pdf) |
 

@@ -46,15 +46,7 @@ jobs:
         run: ruff check --select E4,E7,E9,F63,F7,F82 src web/backend tests
 
       - name: Run fast unit tests with coverage
-        run: python -m pytest -q tests --ignore=tests/integration --cov=src --cov=web.backend --cov-report=xml:coverage.xml --cov-report=term-missing
-
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v5
-        with:
-          files: ./coverage.xml
-          flags: unittests
-          use_oidc: true
-          fail_ci_if_error: true
+        run: python -m pytest -q tests --ignore=tests/integration --cov=src --cov=web.backend --cov-report=term-missing
 
       - name: Install integration test dependencies
         run: |
@@ -63,5 +55,15 @@ jobs:
             --index-url https://download.pytorch.org/whl/cpu "${torch_requirement}+cpu"
           python -m pip install --disable-pip-version-check -r requirements.txt
 
-      - name: Run baseline integration tests
-        run: python -m unittest discover -s tests/integration -v
+      - name: Run integration tests and combine coverage
+        run: |
+          python -m coverage run --append --source=src,web.backend -m unittest discover -s tests/integration -v
+          python -m coverage xml -o coverage.xml
+
+      - name: Upload combined test coverage to Codecov
+        uses: codecov/codecov-action@v5
+        with:
+          files: ./coverage.xml
+          flags: tests
+          use_oidc: true
+          fail_ci_if_error: true
